@@ -62,10 +62,10 @@ CREATE TABLE product_model (
 
     
     CONSTRAINT CK_ProductModel_UnitPrice
-        CHECK (Unit_Price > 0),
+        CHECK (Unit_Price > 0), -- niedodatnie ceny nie mają sensu
 
     CONSTRAINT CK_ProductModel_ManufacturingTime
-        CHECK (Manufacturing_Time > 0)
+        CHECK (Manufacturing_Time > 0) -- niedodatnie czasy wykonania nie mają sensu
 );
 ```
 
@@ -104,10 +104,10 @@ CREATE TABLE part(
 
     
     CONSTRAINT CK_Part_UnitPrice
-        CHECK (Unit_Price > 0),
+        CHECK (Unit_Price > 0), -- niedodatnie ceny nie mają sensu
 
     CONSTRAINT CK_Part_ShipmentTime
-        CHECK (Shipment_Time > 0)
+        CHECK (Shipment_Time > 0) -- niedodatnie czasy dostawy nie mają sensu
 );
 ```
 
@@ -132,7 +132,7 @@ CREATE TABLE model_part_requirements (
         REFERENCES part(ID),
 
     CONSTRAINT CK_ModelPartRequirement_Amount
-        CHECK (Amount > 0)
+        CHECK (Amount > 0) -- niedodatnie wymagania części nie mają sensu
 );
 ```
 
@@ -176,16 +176,16 @@ CREATE TABLE part_purchase_history (
         REFERENCES supplier(ID),
 
     CONSTRAINT CK_PartPurchaseHistory_Amount
-        CHECK (Amount > 0),
+        CHECK (Amount > 0), -- zamówienie na niedodatnią liczbę części nie ma sensu
 
     CONSTRAINT CK_PartPurchaseHistory_Discount
-        CHECK (Discount >= 0 AND Discount <= 100),
+        CHECK (Discount >= 0 AND Discount <= 100), -- rabat z przedziału 0-100%
 
     CONSTRAINT CK_PartPurchaseHistory_CompletionDate
-        CHECK (Completion_Date IS NULL OR Completion_Date >= Order_Date),
+        CHECK (Completion_Date IS NULL OR Completion_Date >= Order_Date), -- jeżeli jest ustawiona, to data ukończenia musi nastąpić po dacie złożenia
 
     CONSTRAINT CK_PartPurchaseHistory_UnitPrice
-        CHECK (Unit_Price >= 0)
+        CHECK (Unit_Price >= 0) -- ujemna cena nie ma sensu
 );
 ```
 
@@ -242,8 +242,19 @@ CREATE TABLE warehouse_inventory (
 
     CONSTRAINT CK_WarehouseInventory_ExactlyOneNotNull
         CHECK ((Product_ID IS NULL AND Part_ID IS NOT NULL) 
-            OR (Product_ID IS NOT NULL AND Part_ID IS NULL))
+            OR (Product_ID IS NOT NULL AND Part_ID IS NULL)) -- wpis musi dotyczyć albo produktu, albo części. nie może dotyczyć obu, ani żadnego.
 );
+```
+
+Co ważne, w tej tabeli istnieją indeksy.
+```sql
+CREATE UNIQUE INDEX UX_WarehouseInventory_Product
+ON warehouse_inventory (Warehouse_ID, Product_ID)
+WHERE Product_ID IS NOT NULL;
+
+CREATE UNIQUE INDEX UX_WarehouseInventory_Part
+ON warehouse_inventory (Warehouse_ID, Part_ID)
+WHERE Part_ID IS NOT NULL;
 ```
 
 #### warehouse_change_history
@@ -279,10 +290,10 @@ CREATE TABLE warehouse_change_history (
 
     CONSTRAINT CK_WarehouseChangeHistory_AtLeastOneNotNull
         CHECK ((Product_ID IS NULL AND Part_ID IS NOT NULL)
-            OR (Product_ID IS NOT NULL AND Part_ID IS NULL)),
+            OR (Product_ID IS NOT NULL AND Part_ID IS NULL)), -- wpis musi dotyczyć albo produktu, albo części. nie może dotyczyć obu, ani żadnego.
 
     CONSTRAINT CK_WarehouseChangeHistory_OperationType
-        CHECK (Operation_Type IN ('ADD', 'REMOVE', 'RESERVE', 'UNRESERVE'))
+        CHECK (Operation_Type IN ('ADD', 'REMOVE', 'RESERVE', 'UNRESERVE')) -- dozwolone działania
 );
 ```
 
@@ -301,7 +312,7 @@ CREATE TABLE customer (
         PRIMARY KEY (ID),
 
     CONSTRAINT CK_Customer_Type
-        CHECK (Customer_Type IN ('I', 'F'))
+        CHECK (Customer_Type IN ('I', 'F')) -- dozwolony rodzaj klienta: indywidualny lub firma
 );
 ```
 
@@ -325,10 +336,10 @@ CREATE TABLE shop_order (
         REFERENCES customer(ID),
 
     CONSTRAINT CK_Order_Status
-        CHECK (Status IN ('PENDING', 'COMPLETED', 'CANCELLED')),
+        CHECK (Status IN ('PENDING', 'COMPLETED', 'CANCELLED')), -- dozwolone stany
 
     CONSTRAINT CK_Order_CompletionDate
-        CHECK (Completion_Date IS NULL OR Completion_Date >= Order_Date),
+        CHECK (Completion_Date IS NULL OR Completion_Date >= Order_Date), -- jeżeli jest ustawiona, to data ukończenia musi nastąpić po dacie złożenia
     
     CONSTRAINT CK_Order_Discount
         CHECK (Discount >= 0 AND Discount <= 100)
