@@ -5,7 +5,7 @@ Nr zespołu: ???
 
 Autorzy: Adrian Januszonek, Mateusz Sznajder, Adam Wójcik
 
-Link do repozytorium git: (jeszcze nie)
+Link do repozytorium git: https://github.com/merkulia/bazydanych
 
 --- 
 
