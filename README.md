@@ -23,8 +23,7 @@ Baza danych dla firmy zajmującej się produkcją i sprzedażą mebli.
 
 ### Zarządzanie magazynem
 
-- System umożliwia zarządzanie magazynami oraz przechowywanymi w nich produktami i częściami.
-- System umożliwia rejestrowanie operacji magazynowych, takich jak przyjęcia, wydania i rezerwacje produktów oraz części.
+- System umożliwia rejestrowanie operacji magazynowych.
 - System umożliwia kontrolowanie aktualnych stanów magazynowych oraz dostępności produktów i części.
 - System umożliwia rejestrowanie historii zmian stanów magazynowych.
 
@@ -34,13 +33,11 @@ Baza danych dla firmy zajmującej się produkcją i sprzedażą mebli.
 - System umożliwia składanie zamówień na produkty dostępne w magazynie oraz produkty wymagające wyprodukowania.
 - System umożliwia przydzielanie indywidualnych rabatów do składanych zamówień.
 - System umożliwia kontrolowanie statusów i postępu realizacji zamówień.
-- System umożliwia częściową realizację zamówień, z uwzględnieniem możliwości dostarczania produktów w kilku etapach.
 - System umożliwia obsługę płatności za złożone zamówienia.
 
 ### Planowanie i realizacja produkcji
 
-- System umożliwia określanie zapotrzebowania na produkcję na podstawie zamówień klientów oraz aktualnych stanów magazynowych.
-- System umożliwia planowanie produkcji produktów, których brakuje w magazynie.
+- System umożliwia planowanie produkcji produktów na potrzeby zamówień lub w celu utrzymania stanów magazynowych.
 - System umożliwia określanie zapotrzebowania na części niezbędne do realizacji planowanej produkcji.
 - System umożliwia szacowanie czasu i terminów realizacji produkcji z uwzględnieniem dostępnych możliwości produkcyjnych.
 - System umożliwia aktualizowanie harmonogramu produkcji w przypadku wystąpienia awarii lub innych nieprzewidzianych opóźnień.
@@ -81,12 +78,13 @@ Każdy wpis reprezentuje kategorię produktów (np. "biurka", "fotele")
 
 ```sql
 CREATE TABLE product_category (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Name NVARCHAR(100) NOT NULL,
-    Description NVARCHAR(1000) NULL,
-  
-    CONSTRAINT PK_ProductCategory
-        PRIMARY KEY (ID)
+	ID INT IDENTITY (1,1) NOT NULL,
+	Name NVARCHAR(100) NOT NULL,
+	Description NVARCHAR(1000) NULL,
+	Active BIT NOT NULL,
+
+	CONSTRAINT PK_ProductCategory
+		PRIMARY KEY (ID)
 );
 ```
 
@@ -95,27 +93,26 @@ Każdy wpis reprezentuje konkretny model mebla (np. "regał na książki BILLY 
 
 ```sql
 CREATE TABLE product_model (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Category_ID INT NOT NULL,
-    Name NVARCHAR(100) NOT NULL,
-    Description NVARCHAR(1000) NULL,
-    Unit_Price DECIMAL(9, 2) NOT NULL,
-    Manufacturing_Time INT NOT NULL, -- czas w godzinach potrzebny do wyprodukowania jednego produktu
+	ID INT IDENTITY (1,1) NOT NULL,
+	Category_ID INT NOT NULL,
+	Name NVARCHAR(100) NOT NULL,
+	Description NVARCHAR(1000) NULL,
+	Unit_Price DECIMAL(9, 2) NOT NULL,
+	Manufacturing_Time INT NOT NULL, -- czas w godzinach potrzebny do wyprodukowania jednego produktu
+	Active BIT NOT NULL,
 
+	CONSTRAINT PK_ProductModel
+		PRIMARY KEY (ID),
 
-    CONSTRAINT PK_ProductModel
-        PRIMARY KEY (ID),
+	CONSTRAINT FK_ProductModel_Category
+		FOREIGN KEY (Category_ID)
+			REFERENCES product_category (ID),
 
-    CONSTRAINT FK_ProductModel_Category
-        FOREIGN KEY (Category_ID)
-        REFERENCES product_category(ID),
+	CONSTRAINT CK_ProductModel_UnitPrice
+		CHECK (Unit_Price >= 0),
 
-    
-    CONSTRAINT CK_ProductModel_UnitPrice
-        CHECK (Unit_Price >= 0), -- ujemne ceny nie mają sensu
-
-    CONSTRAINT CK_ProductModel_ManufacturingTime
-        CHECK (Manufacturing_Time > 0) -- niedodatnie czasy wykonania nie mają sensu
+	CONSTRAINT CK_ProductModel_ManufacturingTime
+		CHECK (Manufacturing_Time > 0) -- niedodatnie czasy wykonania nie mają sensu
 );
 ```
 
@@ -124,12 +121,13 @@ Każdy wpis reprezentuje kategorię części (np. "metalowe", "drewniane")
 
 ```sql
 CREATE TABLE part_category (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Name NVARCHAR(100) NOT NULL,
-    Description NVARCHAR(1000) NULL,
-  
-    CONSTRAINT PK_PartCategory
-        PRIMARY KEY (ID)
+	ID INT IDENTITY (1,1) NOT NULL,
+	Name NVARCHAR(100) NOT NULL,
+	Description NVARCHAR(1000) NULL,
+	Active BIT NOT NULL,
+
+	CONSTRAINT PK_PartCategory
+		PRIMARY KEY (ID)
 );
 ```
 
@@ -137,27 +135,28 @@ CREATE TABLE part_category (
 Każdy wpis reprezentuje konkretny rodzaj części (np. "śruba M2 3mm")
 
 ```sql
-CREATE TABLE part(
-    ID INT IDENTITY(1,1) NOT NULL,
-    Category_ID INT NOT NULL,
-    Name NVARCHAR(100) NOT NULL,
-    Description NVARCHAR(1000) NULL,
-    Unit_Price DECIMAL(9, 2) NOT NULL,
-    Shipment_Time INT NOT NULL, -- czas w dniach potrzebny na dostarczenie części od dostawcy
+CREATE TABLE part (
+	ID INT IDENTITY (1,1) NOT NULL,
+	Category_ID INT NOT NULL,
+	Name NVARCHAR(100) NOT NULL,
+	Description NVARCHAR(1000) NULL,
+	Unit_Price DECIMAL(9, 2) NOT NULL,
+	Shipment_Time INT NOT NULL, -- ilość dni potrzebna na dostarczenie części od dostawcy
+	Active BIT NOT NULL,
 
-    CONSTRAINT PK_Part
-        PRIMARY KEY (ID),
+	CONSTRAINT PK_Part
+		PRIMARY KEY (ID),
 
-    CONSTRAINT FK_Part_Category
-        FOREIGN KEY (Category_ID)
-        REFERENCES part_category(ID),
+	CONSTRAINT FK_Part_Category
+		FOREIGN KEY (Category_ID)
+			REFERENCES part_category (ID),
 
-    
-    CONSTRAINT CK_Part_UnitPrice
-        CHECK (Unit_Price >= 0), -- ujemne ceny nie mają sensu
 
-    CONSTRAINT CK_Part_ShipmentTime
-        CHECK (Shipment_Time > 0) -- niedodatnie czasy dostawy nie mają sensu
+	CONSTRAINT CK_Part_UnitPrice
+		CHECK (Unit_Price >= 0),
+
+	CONSTRAINT CK_Part_ShipmentTime
+		CHECK (Shipment_Time > 0)
 );
 ```
 
@@ -166,23 +165,23 @@ Każdy wpis reprezentuje wymaganie jakiejś ilości jakiegoś rodzaju części d
 
 ```sql
 CREATE TABLE model_part_requirements (
-    Product_ID INT NOT NULL,
-    Part_ID INT NOT NULL,
-    Amount INT NOT NULL,
+	Product_ID INT NOT NULL,
+	Part_ID INT NOT NULL,
+	Amount INT NOT NULL,
 
-    CONSTRAINT PK_ModelPartRequirement
-        PRIMARY KEY (Product_ID, Part_ID),
+	CONSTRAINT PK_ModelPartRequirement
+		PRIMARY KEY (Product_ID, Part_ID),
 
-    CONSTRAINT FK_ModelPartRequirement_Model
-        FOREIGN KEY (Product_ID)
-        REFERENCES product_model(ID),
+	CONSTRAINT FK_ModelPartRequirement_Model
+		FOREIGN KEY (Product_ID)
+			REFERENCES product_model (ID),
 
-    CONSTRAINT FK_ModelPartRequirement_Part
-        FOREIGN KEY (Part_ID)
-        REFERENCES part(ID),
+	CONSTRAINT FK_ModelPartRequirement_Part
+		FOREIGN KEY (Part_ID)
+			REFERENCES part (ID),
 
-    CONSTRAINT CK_ModelPartRequirement_Amount
-        CHECK (Amount > 0) -- niedodatnie wymagania części nie mają sensu
+	CONSTRAINT CK_ModelPartRequirement_Amount
+		CHECK (Amount > 0)
 );
 ```
 
@@ -240,59 +239,38 @@ CREATE TABLE part_purchase_history (
 );
 ```
 
-#### warehouse_data
-Tabela z jednym wpisem reprezentującym pojemność magazynu firmy. Przyjmujemy uproszczony model, w którym magazyn może po prostu przechować konkretne liczby części i produktów, niezależnie od ich rozmiarów.
-
-```sql
-CREATE TABLE warehouse_data (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Product_Capacity INT NOT NULL,
-    Part_Capacity INT NOT NULL,
-
-    CONSTRAINT PK_Warehouse
-        PRIMARY KEY (ID)
-);
-```
-
 #### warehouse_inventory
 Każdy wpis reprezentuje stan jakiejś części (lub produktu) w magazynie. Dla każdego przedmiotu określone są liczba sztuk fizycznie znajdująca się w magazynie, nie większa od niej liczba sztuk zarezerwowanych oraz pożądany stan produkcyjny (ustalony odgórnie np. na podstawie analizy historycznej sprzedaży).
 
 ```sql
 CREATE TABLE warehouse_inventory (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Product_ID INT NULL,
-    Part_ID INT NULL,
+	ID INT IDENTITY (1,1) NOT NULL,
+	Product_ID INT NULL,
+	Part_ID INT NULL,
 
-    Amount INT NOT NULL,
-    Reserved_Amount INT NOT NULL,
-    Preferred_Minimal_Amount INT NOT NULL, 
+	Amount INT NOT NULL,
+	Preferred_Minimal_Amount INT NOT NULL,
 
-    CONSTRAINT PK_WarehouseInventory
-        PRIMARY KEY (ID),
+	CONSTRAINT PK_WarehouseInventory
+		PRIMARY KEY (ID),
 
-    CONSTRAINT FK_WarehouseInventory_Part
-        FOREIGN KEY (Part_ID)
-        REFERENCES part(ID),
+	CONSTRAINT FK_WarehouseInventory_Part
+		FOREIGN KEY (Part_ID)
+			REFERENCES part (ID),
 
-    CONSTRAINT FK_WarehouseInventory_Model
-        FOREIGN KEY (Product_ID)
-        REFERENCES product_model(ID),
+	CONSTRAINT FK_WarehouseInventory_Model
+		FOREIGN KEY (Product_ID)
+			REFERENCES product_model (ID),
 
-    CONSTRAINT CK_WarehouseInventory_Amount
-        CHECK (Amount >= 0),
-    
-    CONSTRAINT CK_WarehouseInventory_ReservedAmount
-        CHECK (Reserved_Amount >= 0),
+	CONSTRAINT CK_WarehouseInventory_Amount
+		CHECK (Amount >= 0),
 
-    CONSTRAINT CK_WarehouseInventory_PreferredMinimalAmount
-        CHECK (Preferred_Minimal_Amount >= 0),
+	CONSTRAINT CK_WarehouseInventory_PreferredMinimalAmount
+		CHECK (Preferred_Minimal_Amount >= 0),
 
-    CONSTRAINT CK_WarehouseInventory_ReservedAmount_LessThanAmount
-        CHECK (Reserved_Amount <= Amount),
-
-    CONSTRAINT CK_WarehouseInventory_ExactlyOneNotNull
-        CHECK ((Product_ID IS NULL AND Part_ID IS NOT NULL) 
-            OR (Product_ID IS NOT NULL AND Part_ID IS NULL))
+	CONSTRAINT CK_WarehouseInventory_ExactlyOneNotNull
+		CHECK ((Product_ID IS NULL AND Part_ID IS NOT NULL)
+			OR (Product_ID IS NOT NULL AND Part_ID IS NULL))
 );
 ```
 
@@ -312,33 +290,33 @@ Każdy wpis reprezentuje działanie zmieniające stan magazynu; wiele do wielu m
 
 ```sql
 CREATE TABLE warehouse_change_history (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Product_ID INT NULL,
-    Part_ID INT NULL,
-    Date DATETIME NOT NULL,
-    Operation_Type NVARCHAR(50) NOT NULL,
-    Amount INT NOT NULL,
+	ID INT IDENTITY (1,1) NOT NULL,
+	Product_ID INT NULL,
+	Part_ID INT NULL,
+	Date DATETIME NOT NULL,
+	Operation_Type NVARCHAR(50) NOT NULL,
+	Amount INT NOT NULL,
 
-    CONSTRAINT PK_WarehouseChangeHistory
-        PRIMARY KEY (ID),
+	CONSTRAINT PK_WarehouseChangeHistory
+		PRIMARY KEY (ID),
 
-    CONSTRAINT FK_WarehouseChangeHistory_Part
-        FOREIGN KEY (Part_ID)
-        REFERENCES part(ID),
+	CONSTRAINT FK_WarehouseChangeHistory_Part
+		FOREIGN KEY (Part_ID)
+			REFERENCES part (ID),
 
-    CONSTRAINT FK_WarehouseChangeHistory_Model
-        FOREIGN KEY (Product_ID)
-        REFERENCES product_model(ID),
+	CONSTRAINT FK_WarehouseChangeHistory_Model
+		FOREIGN KEY (Product_ID)
+			REFERENCES product_model (ID),
 
-    CONSTRAINT CK_WarehouseChangeHistory_Amount
-        CHECK (Amount > 0), -- operacja na 0 elementach nie ma sensu
+	CONSTRAINT CK_WarehouseChangeHistory_Amount
+		CHECK (Amount > 0),
 
-    CONSTRAINT CK_WarehouseChangeHistory_AtLeastOneNotNull
-        CHECK ((Product_ID IS NULL AND Part_ID IS NOT NULL)
-            OR (Product_ID IS NOT NULL AND Part_ID IS NULL)), -- wpis musi dotyczyć albo produktu, albo części. nie może dotyczyć obu, ani żadnego.
+	CONSTRAINT CK_WarehouseChangeHistory_AtLeastOneNotNull
+		CHECK ((Product_ID IS NULL AND Part_ID IS NOT NULL)
+			OR (Product_ID IS NOT NULL AND Part_ID IS NULL)), -- wpis musi dotyczyć albo produktu, albo części. nie może dotyczyć obu, ani żadnego.
 
-    CONSTRAINT CK_WarehouseChangeHistory_OperationType
-        CHECK (Operation_Type IN ('ADD', 'REMOVE', 'RESERVE', 'UNRESERVE')) -- dozwolone działania
+	CONSTRAINT CK_WarehouseChangeHistory_OperationType
+		CHECK (Operation_Type IN ('ADD', 'REMOVE', 'RESERVE', 'UNRESERVE'))
 );
 ```
 
@@ -349,7 +327,7 @@ Każdy wpis reprezentuje pracownika fabryki. Łączna liczba dostępnych pracown
 CREATE TABLE employee (
     ID INT IDENTITY(1,1) NOT NULL,
     Name NVARCHAR(100) NOT NULL,
-    Availability BIT NOT NULL,
+    Active BIT NOT NULL,
 
     CONSTRAINT PK_Employee
         PRIMARY KEY (ID)
@@ -380,28 +358,28 @@ Każdy wpis reprezentuje jedno zamówienie w sklepie firmy.
 
 ```sql
 CREATE TABLE shop_order (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Customer_ID INT NOT NULL,
-    Order_Date DATETIME NOT NULL,
-    Completion_Date DATETIME NULL,
-    Status NVARCHAR(5) NOT NULL,
-    Deadline DATETIME NULL,
+	ID INT IDENTITY (1,1) NOT NULL,
+	Customer_ID INT NOT NULL,
+	Order_Date DATETIME NOT NULL,
+	Completion_Date DATETIME NULL,
+	Status NVARCHAR(5) NOT NULL,
+	Deadline DATETIME NULL,
 
-    CONSTRAINT PK_Order
-        PRIMARY KEY (ID),
+	CONSTRAINT PK_Order
+		PRIMARY KEY (ID),
 
-    CONSTRAINT FK_Order_Customer
-        FOREIGN KEY (Customer_ID)
-        REFERENCES customer(ID),
+	CONSTRAINT FK_Order_Customer
+		FOREIGN KEY (Customer_ID)
+			REFERENCES customer (ID),
 
-    CONSTRAINT CK_Order_Status
-        CHECK (Status IN ('P', 'CO', 'CA')), -- dozwolone stany: Pending, Completed, Cancelled
+	CONSTRAINT CK_Order_Status
+		CHECK (Status IN ('PEN', 'PAY', 'COM', 'CAN')), -- pending, needs payment, completed, cancelled
 
-    CONSTRAINT CK_Order_CompletionDate
-        CHECK (Completion_Date IS NULL OR Completion_Date >= Order_Date), -- jeżeli jest ustawiona, to data ukończenia musi nastąpić po dacie złożenia
-        
-    CONSTRAINT CK_Order_Deadline
-        CHECK (Deadline IS NULL OR Deadline > Order_Date)
+	CONSTRAINT CK_Order_CompletionDate
+		CHECK (Completion_Date IS NULL OR Completion_Date >= Order_Date),
+
+	CONSTRAINT CK_Order_Deadline
+		CHECK (Deadline IS NULL OR Deadline > Order_Date),
 );
 ```
 
@@ -410,63 +388,113 @@ Każdy wpis reprezentuje jeden składnik zamówienia w sklepie; jedno do wielu m
 
 ```sql
 CREATE TABLE order_details (
-    Order_ID INT NOT NULL,
-    Product_ID INT NOT NULL,
-    Amount INT NOT NULL,
-    Unit_Price DECIMAL(9, 2) NOT NULL,
-    Discount DECIMAL(5, 4) NOT NULL,
-    Status NVARCHAR(5) NOT NULL,
+	Order_ID INT NOT NULL,
+	Product_ID INT NOT NULL,
+	Amount INT NOT NULL,
+	Unit_Price DECIMAL(9, 2) NOT NULL,
+	Discount DECIMAL(5, 4) NOT NULL,
+	Status NVARCHAR(5) NOT NULL,
 
-    CONSTRAINT PK_OrderDetail
-        PRIMARY KEY (Order_ID, Product_ID),
+	CONSTRAINT PK_OrderDetail
+		PRIMARY KEY (Order_ID, Product_ID),
 
-    CONSTRAINT FK_OrderDetail_Order
-        FOREIGN KEY (Order_ID)
-        REFERENCES shop_order(ID),
+	CONSTRAINT FK_OrderDetail_Order
+		FOREIGN KEY (Order_ID)
+			REFERENCES shop_order (ID),
 
-    CONSTRAINT FK_OrderDetail_Product
-        FOREIGN KEY (Product_ID)
-        REFERENCES product_model(ID),
+	CONSTRAINT FK_OrderDetail_Product
+		FOREIGN KEY (Product_ID)
+			REFERENCES product_model (ID),
 
-    CONSTRAINT CK_OrderDetail_Amount
-        CHECK (Amount > 0),
+	CONSTRAINT CK_OrderDetail_Amount
+		CHECK (Amount > 0),
 
-    CONSTRAINT CK_OrderDetail_UnitPrice
-        CHECK (Unit_Price >= 0),
+	CONSTRAINT CK_OrderDetail_UnitPrice
+		CHECK (Unit_Price >= 0),
 
-    CONSTRAINT CK_Order_Details_Status
-        CHECK (Status IN ('P', 'CO', 'CA')),
-        
-    CONSTRAINT CK_Order_Details_Discount
-        CHECK (Discount >= 0 AND Discount <= 1)
+
+	CONSTRAINT CK_Order_Details_Status
+		CHECK (Status IN ('P', 'CO', 'CA')),
+
+	CONSTRAINT CK_Order_Details_Discount
+		CHECK (Discount >= 0 AND Discount <= 1)
 );
 ```
 
-#### production_schedule
-Każdy wpis opisuje pracę jednego pracownika fabryki nad jednym modelem produktu w ramach jednej zmiany.
+#### payment
+Każdy wpis reprezentuje wpłatę na rzecz konkretnego zamówienia (wiele do jednego).
 
 ```sql
-CREATE TABLE production_schedule (
-    ID INT IDENTITY(1,1) NOT NULL,
-    Product_ID INT NOT NULL,
-    Start_Date DATETIME NOT NULL,
-    End_Date DATETIME NOT NULL,
-    Employee_ID INT NOT NULL,
-
-    CONSTRAINT PK_ProductionSchedule
+CREATE TABLE payment (
+	ID INT IDENTITY (1,1) NOT NULL,
+	Order_ID INT NOT NULL,
+	Amount DECIMAL(9, 2) NOT NULL,
+	
+	CONSTRAINT PK_Payment
         PRIMARY KEY (ID),
 
-    CONSTRAINT FK_ProductionSchedule_Product
-        FOREIGN KEY (Product_ID)
-        REFERENCES product_model(ID),
+	CONSTRAINT FK_Payment_ShopOrder
+		FOREIGN KEY (Order_ID)
+			REFERENCES shop_order (ID),
 
-    CONSTRAINT FK_ProductionSchedule_Employee
-        FOREIGN KEY (Employee_ID)
-        REFERENCES employee(ID),
+	CONSTRAINT CK_Payment_Amount
+		CHECK (Amount > 0)
+)
+```
 
-    CONSTRAINT CK_ProductionSchedule_EndDate
-        CHECK (End_Date >= Start_Date)
-);
+#### employee_unavailability
+Każdy wpis opisuje jedną nieobecność jednego pracownika (np. urlop, zwolnienie chorobowe).
+
+```sql
+CREATE TABLE employee_unavailability (
+	ID INT IDENTITY (1,1) NOT NULL,
+	Employee_ID INT NOT NULL,
+
+	Start_Date DATETIME NOT NULL,
+	End_Date DATETIME NOT NULL,
+
+	CONSTRAINT PK_EmployeeUnavailability
+		PRIMARY KEY (ID),
+
+	CONSTRAINT FK_EmployeeUnavailability_Employee
+		FOREIGN KEY (Employee_ID)
+			REFERENCES employee (ID)
+)
+```
+
+#### holiday
+Każdy wpis opisuje jeden dzień świąteczny.
+
+```sql
+CREATE TABLE holiday (
+	Date DATE NOT NULL,
+
+	CONSTRAINT PK_Holiday
+		PRIMARY KEY (Date)
+)
+```
+
+
+#### production_item
+Każdy wpis reprezentuje pracę nad produkcją jednego egzemplarza produktu.
+
+```sql
+CREATE TABLE production_item (
+	ID INT IDENTITY (1,1) NOT NULL,
+	Product_ID INT NOT NULL,
+	Hours_Worked INT NOT NULL,
+	Status NVARCHAR(5) NOT NULL,
+
+	CONSTRAINT PK_ProductionItem
+		PRIMARY KEY (ID),
+
+	CONSTRAINT FK_ProductionItem_ProductModel
+		FOREIGN KEY (Product_ID)
+			REFERENCES product_model (ID),
+
+	CONSTRAINT CK_ProductionItem_Status
+		CHECK (Status IN ('P', 'O', 'FA', 'FI')), -- pending, ongoing, failed, finished
+)
 ```
 
 ## 3.  Widoki, procedury/funkcje, triggery 
